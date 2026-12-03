@@ -10,8 +10,8 @@ const check=(n,fn)=>{try{fn();ok(n)}catch(e){bad(n,e.message)}};
 
 // 预算纯函数
 check('预算：<80% 为 ok', ()=>assert.equal(K.预算判定(1000).级别,'ok'));
-check('预算：80% 起提醒', ()=>assert.equal(K.预算判定(5000).级别,'提醒'));
-check('预算：超 6144 记超预算', ()=>{const r=K.预算判定(7000);assert.equal(r.级别,'超预算');assert.match(r.说明,/下沉/)});
+check('预算：80% 起提醒', ()=>assert.equal(K.预算判定(7000).级别,'提醒'));
+check('预算：超 8192 记超预算', ()=>{const r=K.预算判定(9000);assert.equal(r.级别,'超预算');assert.match(r.说明,/下沉/)});
 check('时间词只查前 40 字', ()=>{assert.equal(K.含相对时间词('今天先把索引补到 144'),true);assert.equal(K.含相对时间词('官网部署铁律：部署前必须先比 md5、确认本地线上一致、再备份、再覆盖、最后回读校验；今天只是举了一个例子来说明这件事'),false)});
 
 // 下沉 / 检索 / 撤回 / 记账

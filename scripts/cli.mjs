@@ -14,6 +14,8 @@
  *   compress preview            预览四层压缩会做什么（不写任何东西）
  *   compress undo --yes         撤销上一次压缩（整份放回压缩前状态）
  *   compress auto|manual        压缩模式：自动 / 手动（到 80% 拦截）
+ *   sink <条目片段>            把长条目下沉到按需记忆（MEMORY 只留一行索引）
+ *   sink --undo <指纹> --yes   撤回一次下沉
  *   audit [关键词]              看审计账本（哈希链是否完整）或某条记忆的来龙去脉
  *
  * 记忆根默认 ~/.mnemon，可用 MEMORY_DOCTOR_HOME 指定（测试/多环境用）。
@@ -130,6 +132,22 @@ if (子 === 'pack') {
   } else {
     失败('可用：compress preview [--file=USER.md] | compress undo --yes | compress auto | compress manual');
   }
+} else if (子 === 'sink') {
+  // sink <条目片段>           下沉到按需记忆
+  // sink --undo <指纹> --yes   撤回
+  const undoIdx = 余.indexOf('--undo');
+  if (undoIdx >= 0) {
+    const 指纹 = 余[undoIdx + 1] || '';
+    const r = M.恢复下沉({ 指纹, 确认: 旗标.has('--yes') });
+    if (!r.ok) { 失败(r.需要确认 ? r.错误 + '（加 --yes 确认）' : r.错误); process.exit(r.需要确认 ? 0 : 1); }
+    打印(r.说明);
+  } else {
+    const 片段 = 余.join(' ').trim();
+    if (!片段) 失败('用法：sink <条目片段>（或 sink --undo <指纹> --yes）');
+    const r = M.下沉条目({ 旧文本: 片段 });
+    if (!r.ok) { 失败(r.错误); process.exit(1); }
+    打印(r.说明);
+  }
 } else if (子 === 'audit') {
   const 查 = 余[0] || '';
   const 概要 = M.审计概要();
@@ -201,6 +219,7 @@ if (子 === 'pack') {
   打印('  report [--last | --存档 名称] [--json]');
   打印('  plan | check');
   打印('  compress preview | compress undo --yes | compress auto | compress manual');
+  打印('  sink <条目片段> | sink --undo <指纹> --yes   （下沉长条到按需记忆 / 撤回）');
   打印('  audit [关键词]');
   打印('  digest [--workspace <关键词>] [--limit N] [--since YYYY-MM-DD] [--out 文件] [--json]');
   process.exit(子 ? 2 : 0);

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 const M = await import('/Users/mac/dsh-guard/dsh-memory-doctor/lib/index.js');
 const K = await import('/Users/mac/dsh-guard/dsh-memory-doctor/lib/knowledge.js');
-function 家(内容){const d=fs.mkdtempSync(path.join(os.tmpdir(),'md-k-'));process.env.MEMORY_DOCTOR_HOME=d;fs.mkdirSync(path.join(d,'runtime'),{recursive:true});if(内容)fs.writeFileSync(path.join(d,'runtime','MEMORY.md'),内容,'utf8');return d;}
+function 家(内容){const d=fs.mkdtempSync(path.join(os.tmpdir(),'md-k-'));process.env.MEMORY_DOCTOR_HOME=d;process.env.MEMORY_DOCTOR_LAYERS=path.join(d,'layers');fs.mkdirSync(path.join(d,'runtime'),{recursive:true});if(内容)fs.writeFileSync(path.join(d,'runtime','MEMORY.md'),内容,'utf8');return d;}
 let pass=0,fail=0; const ok=(m)=>{pass++;console.log(' ✅ '+m)}; const bad=(m,e)=>{fail++;console.log(' ❌ '+m+'：'+e)};
 const check=(n,fn)=>{try{fn();ok(n)}catch(e){bad(n,e.message)}};
 
@@ -25,7 +25,7 @@ check('MEMORY 里只剩一行索引（更短）', ()=>{
   assert.ok(后.includes('按需 '+r.指纹)); assert.ok(后.length < 前.length);
 });
 check('正文进了 KNOWLEDGE.md', ()=>{
-  const k=fs.readFileSync(path.join(d,'runtime','KNOWLEDGE.md'),'utf8');
+  const k=fs.readFileSync(path.join(d,'layers','knowledge.md'),'utf8');
   assert.ok(k.includes('官网部署铁律') && k.includes(r.指纹));
 });
 check('search 能从按需记忆里找到', ()=>{
@@ -55,7 +55,7 @@ check('同内容重复下沉只记一份（按指纹去重）', ()=>{
   const a=M.下沉条目({目标:'MEMORY.md',旧文本:'官网部署铁律'});
   const b=M.下沉条目({目标:'USER.md',旧文本:'官网部署铁律'});
   assert.ok(a.ok && b.ok);
-  const k=fs.readFileSync(path.join(d3,'runtime','KNOWLEDGE.md'),'utf8');
+  const k=fs.readFileSync(path.join(d3,'layers','knowledge.md'),'utf8');
   assert.equal((k.match(/〔L2 /g)||[]).length,1);
 });
 
@@ -77,12 +77,42 @@ check('相对时间词被标记', ()=>assert.ok(体.条目.some(e=>e.标记.incl
     assert.ok(后 < 8192, '压完仍 ' + 后 + ' 字节');
   });
   check('归档的正文进了按需记忆（search 能找回细节）', () => {
-    const k = fs.readFileSync(path.join(d4, 'runtime', 'KNOWLEDGE.md'), 'utf8');
+    const k = fs.readFileSync(path.join(d4, 'layers', 'knowledge.md'), 'utf8');
     assert.match(k, /〔L2 [0-9a-f]{16}〕/);
   });
   check('按需记忆里的条目能被 search 命中', () => {
     const 命中 = M.搜记忆('/tmp/run-3.log');
     assert.ok(命中.some((x) => x.文件 === 'KNOWLEDGE.md'));
+  });
+}
+
+
+// 0.6.10：自持层 + 宿主托管时拒绝下沉
+{
+  const d5 = 家(['一条很长的规则：部署前必须先比 md5、确认本地与线上一致、再备份、再覆盖、最后回读校验，丢过五处所以你务必按这个顺序来，别图快'].join('\n§\n') + '\n');
+  // 模拟宿主托管：放入 memories.json
+  fs.writeFileSync(path.join(d5, 'runtime', 'memories.json'), JSON.stringify({ entries: [] }), 'utf8');
+  check('宿主托管时不下沉（避免假成功）', () => {
+    const r = M.下沉条目({ 旧文本: '一条很长的规则' });
+    assert.equal(r.ok, false);
+    assert.match(r.错误, /宿主层只读/);
+  });
+  check('自持层写入不碰宿主 MEMORY.md', () => {
+    const 前 = fs.readFileSync(path.join(d5, 'runtime', 'MEMORY.md'), 'utf8');
+    const r = M.写深层({ 内容: '细节：这次事故的日志在 /tmp/x.log，几分钟后就没用了' });
+    assert.ok(r.ok);
+    const 后 = fs.readFileSync(path.join(d5, 'runtime', 'MEMORY.md'), 'utf8');
+    assert.equal(前, 后);
+    const k = fs.readFileSync(path.join(process.env.MEMORY_DOCTOR_LAYERS, 'knowledge.md'), 'utf8');
+    assert.ok(k.includes('几分钟后就没用了'));
+  });
+  check('自持层条目能被 search 命中', () => {
+    const 命中 = M.搜记忆('几分钟后就没用了');
+    assert.ok(命中.some((x) => x.文件 === 'KNOWLEDGE.md' || /knowledge\.md/.test(x.文件)));
+  });
+  check('体检给出瘦身候选（只建议）', () => {
+    const s = M.体检();
+    assert.ok(Array.isArray(s.瘦身候选));
   });
 }
 

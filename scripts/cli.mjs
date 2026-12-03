@@ -14,7 +14,8 @@
  *   compress preview            预览四层压缩会做什么（不写任何东西）
  *   compress undo --yes         撤销上一次压缩（整份放回压缩前状态）
  *   compress auto|manual        压缩模式：自动 / 手动（到 80% 拦截）
- *   sink <条目片段>            把长条目下沉到按需记忆（MEMORY 只留一行索引）
+ *   deep list|add|search       自持层（~/.mnemon/layers，不进宿主注入）
+ *   sink <条目片段>            下沉到按需记忆（仅文件版；宿主托管时拒绝）
  *   sink --undo <指纹> --yes   撤回一次下沉
  *   audit [关键词]              看审计账本（哈希链是否完整）或某条记忆的来龙去脉
  *
@@ -132,6 +133,26 @@ if (子 === 'pack') {
   } else {
     失败('可用：compress preview [--file=USER.md] | compress undo --yes | compress auto | compress manual');
   }
+} else if (子 === 'deep') {
+  // deep list | deep add <内容> [--title=标题] | deep search <关键词>
+  const 动 = 余[0] || 'list';
+  if (动 === 'add') {
+    const 内容 = 余.slice(1).filter((x) => !x.startsWith('--')).join(' ').trim();
+    const 标 = (余.find((x) => x.startsWith('--title=')) || '').slice(8);
+    const r = M.写深层({ 内容, 标题: 标, 来源: 'CLI deep add' });
+    if (!r.ok) { 失败(r.错误); process.exit(1); }
+    打印(r.说明);
+  } else if (动 === 'search') {
+    const 词 = 余.slice(1).join(' ').trim();
+    const 命中 = M.搜记忆(词).filter((x) => x.文件 !== 'MEMORY.md' && x.文件 !== 'USER.md');
+    if (!命中.length) 打印('自持层里没有命中');
+    for (const x of 命中) 打印(`- ${x.分数} ${x.命中} ${x.文本.replace(/\s+/g, ' ').slice(0, 80)}`);
+  } else {
+    const s = M.体检();
+    打印(`自持层：${s.按需.条数} 条 · ${s.按需.字节} 字节 · ${s.按需.路径}`);
+    for (const x of s.按需.最近) 打印(`- ${x.指纹} ${x.摘要}`);
+    if (!s.按需.条数) 打印('（空；用 deep add 写入，细节不占宿主注入）');
+  }
 } else if (子 === 'sink') {
   // sink <条目片段>           下沉到按需记忆
   // sink --undo <指纹> --yes   撤回
@@ -219,7 +240,8 @@ if (子 === 'pack') {
   打印('  report [--last | --存档 名称] [--json]');
   打印('  plan | check');
   打印('  compress preview | compress undo --yes | compress auto | compress manual');
-  打印('  sink <条目片段> | sink --undo <指纹> --yes   （下沉长条到按需记忆 / 撤回）');
+  打印('  deep list | deep add <内容> [--title=标题] | deep search <关键词>   （自持层）');
+  打印('  sink <条目片段> | sink --undo <指纹> --yes   （仅文件版；宿主托管时拒绝）');
   打印('  audit [关键词]');
   打印('  digest [--workspace <关键词>] [--limit N] [--since YYYY-MM-DD] [--out 文件] [--json]');
   process.exit(子 ? 2 : 0);

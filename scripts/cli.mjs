@@ -18,6 +18,7 @@
  *   sink <条目片段>            下沉到按需记忆（仅文件版；宿主托管时拒绝）
  *   sink --undo <指纹> --yes   撤回一次下沉
  *   audit [关键词]              看审计账本（哈希链是否完整）或某条记忆的来龙去脉
+ *   audit prove                 导出审计证明（审计证明.json + 可离线跑的 verify.mjs）
  *
  * 记忆根默认 ~/.mnemon，可用 MEMORY_DOCTOR_HOME 指定（测试/多环境用）。
  */
@@ -171,6 +172,13 @@ if (子 === 'pack') {
   }
 } else if (子 === 'audit') {
   const 查 = 余[0] || '';
+  if (查 === 'prove' || 查 === '证明') {
+    const r = M.导出审计证明({});
+    if (!r.ok) { 失败(r.错误 || '导出失败'); process.exit(1); }
+    打印(r.说明);
+    打印('目录：' + r.目录);
+    process.exit(0);
+  }
   const 概要 = M.审计概要();
   打印(概要.说明);
   if (查) {
@@ -242,7 +250,7 @@ if (子 === 'pack') {
   打印('  compress preview | compress undo --yes | compress auto | compress manual');
   打印('  deep list | deep add <内容> [--title=标题] | deep search <关键词>   （自持层）');
   打印('  sink <条目片段> | sink --undo <指纹> --yes   （仅文件版；宿主托管时拒绝）');
-  打印('  audit [关键词]');
+  打印('  audit [关键词] | audit prove   （看账本 / 导出可离线验证的审计证明）');
   打印('  digest [--workspace <关键词>] [--limit N] [--since YYYY-MM-DD] [--out 文件] [--json]');
   process.exit(子 ? 2 : 0);
 }

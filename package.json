@@ -1,6 +1,6 @@
 {
   "name": "dsh-memory-doctor",
-  "version": "0.6.10",
+  "version": "0.6.11",
   "description": "深鲸记忆：跨会话热记忆 + 记忆体检、瘦身归档、记忆包、诊断、digest、审计账本（哈希链）、压缩可拦截/预览/撤销、自持层（独立于宿主，细节不进注入）。本地明文、零依赖、不上传",
   "license": "MIT",
   "type": "module",
